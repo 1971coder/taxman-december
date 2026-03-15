@@ -3,6 +3,7 @@ import { and, gte, isNotNull, lte, sql } from "drizzle-orm";
 import type { DatabaseClient } from "../../db/client.js";
 import { db } from "../../db/client.js";
 import { expenses, invoices } from "../../db/schema.js";
+import { toISODate } from "../../utils/dates.js";
 import type { BasPeriod } from "./periods.js";
 
 export interface BasSummaryInput {
@@ -23,8 +24,8 @@ export interface BasSummary {
 }
 
 export async function computeBasSummary({ period, basis, database = db }: BasSummaryInput): Promise<BasSummary> {
-  const periodStart = period.start.toISOString().slice(0, 10);
-  const periodEnd = period.end.toISOString().slice(0, 10);
+  const periodStart = toISODate(period.start);
+  const periodEnd = toISODate(period.end);
 
   const salesWhere =
     basis === "cash"

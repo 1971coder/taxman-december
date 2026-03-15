@@ -2,10 +2,12 @@ import { randomUUID } from "node:crypto";
 
 import { and, asc, eq } from "drizzle-orm";
 import { Router } from "express";
+import createHttpError from "http-errors";
 
 import { db } from "../db/client.js";
 import { clientRates, employees } from "../db/schema.js";
 import { asyncHandler } from "../utils/async-handler.js";
+import { toISODate } from "../utils/dates.js";
 import { clientRateSchema } from "../utils/zod-schemas.js";
 
 export const clientRatesRouter: Router = Router();
@@ -15,7 +17,7 @@ clientRatesRouter.get(
   asyncHandler(async (req, res) => {
     const { clientId } = req.query as { clientId?: string };
 
-    const data = await db
+    let query = db
       .select({
         id: clientRates.id,
         clientId: clientRates.clientId,
@@ -28,11 +30,15 @@ clientRatesRouter.get(
       })
       .from(clientRates)
       .leftJoin(employees, eq(clientRates.employeeId, employees.id))
-      .orderBy(asc(clientRates.effectiveFrom));
+      .orderBy(asc(clientRates.effectiveFrom))
+      .$dynamic();
 
-    const filtered = clientId ? data.filter((rate) => rate.clientId === clientId) : data;
+    if (clientId) {
+      query = query.where(eq(clientRates.clientId, clientId));
+    }
 
-    res.json({ data: filtered });
+    const data = await query;
+    res.json({ data });
   })
 );
 
@@ -59,7 +65,7 @@ clientRatesRouter.post(
     });
 
     if (hasOverlap) {
-      return res.status(409).json({ message: "Overlapping rate for this employee" });
+      throw createHttpError(409, "Overlapping rate for this employee");
     }
 
     const record = {
@@ -88,6 +94,3 @@ function rangesOverlap(a: { start: number; end: number }, b: { start: number; en
   return a.start <= b.end && b.start <= a.end;
 }
 
-function toISODate(value: Date) {
-  return value.toISOString().slice(0, 10);
-}

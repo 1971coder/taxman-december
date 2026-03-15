@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { Router } from "express";
 import createHttpError from "http-errors";
 
@@ -8,6 +8,7 @@ import { db } from "../db/client.js";
 import type { DatabaseClient } from "../db/client.js";
 import { clients, gstCodes, invoiceItems, invoices, receiptAllocations, receipts } from "../db/schema.js";
 import { asyncHandler } from "../utils/async-handler.js";
+import { toISODate } from "../utils/dates.js";
 import { invoiceSchema } from "../utils/zod-schemas.js";
 import type { InvoiceInput } from "../utils/zod-schemas.js";
 import { resolveRate } from "../services/rates.js";
@@ -22,7 +23,15 @@ invoicesRouter.get(
   asyncHandler(async (req, res) => {
     const { clientId, status } = req.query as { clientId?: string; status?: string };
 
-    const data = await db
+    const conditions = [];
+    if (clientId) {
+      conditions.push(eq(invoices.clientId, clientId));
+    }
+    if (status) {
+      conditions.push(eq(invoices.status, status));
+    }
+
+    let query = db
       .select({
         id: invoices.id,
         invoiceNumber: invoices.invoiceNumber,
@@ -36,19 +45,15 @@ invoicesRouter.get(
       })
       .from(invoices)
       .leftJoin(clients, eq(invoices.clientId, clients.id))
-      .orderBy(desc(invoices.issueDate));
+      .orderBy(desc(invoices.issueDate))
+      .$dynamic();
 
-    const filtered = data.filter((invoice) => {
-      if (clientId && invoice.clientId !== clientId) {
-        return false;
-      }
-      if (status && invoice.status !== status) {
-        return false;
-      }
-      return true;
-    });
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions));
+    }
 
-    res.json({ data: filtered });
+    const data = await query;
+    res.json({ data });
   })
 );
 
@@ -181,11 +186,11 @@ invoicesRouter.post(
     const issueDate = payload.issueDate;
     const dueDate = await resolveDueDate(db, payload.clientId, issueDate, payload.dueDate);
     const cashReceivedDate = payload.cashReceivedDate;
-    const isoCashReceivedDate = cashReceivedDate ? cashReceivedDate.toISOString().slice(0, 10) : null;
+    const isoCashReceivedDate = cashReceivedDate ? toISODate(cashReceivedDate) : null;
 
     const invoiceId = randomUUID();
-    const isoIssueDate = issueDate.toISOString().slice(0, 10);
-    const isoDueDate = dueDate.toISOString().slice(0, 10);
+    const isoIssueDate = toISODate(issueDate);
+    const isoDueDate = toISODate(dueDate);
 
     const result = await db.transaction(async (tx) => {
       const [maxNumberRow] = await tx
@@ -322,9 +327,9 @@ invoicesRouter.put(
     const issueDate = payload.issueDate;
     const dueDate = await resolveDueDate(db, payload.clientId, issueDate, payload.dueDate);
     const cashReceivedDate = payload.cashReceivedDate;
-    const isoCashReceivedDate = cashReceivedDate ? cashReceivedDate.toISOString().slice(0, 10) : null;
-    const isoIssueDate = issueDate.toISOString().slice(0, 10);
-    const isoDueDate = dueDate.toISOString().slice(0, 10);
+    const isoCashReceivedDate = cashReceivedDate ? toISODate(cashReceivedDate) : null;
+    const isoIssueDate = toISODate(issueDate);
+    const isoDueDate = toISODate(dueDate);
 
     const result = await db.transaction(async (tx) => {
       const { lineRecords, totalExCents, totalGstCents } = await buildInvoiceLineRecords({

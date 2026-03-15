@@ -10,6 +10,8 @@ import {
   generateBasPeriods
 } from "../services/bas/periods.js";
 import { asyncHandler } from "../utils/async-handler.js";
+import { toISODate } from "../utils/dates.js";
+import { getQueryValue } from "../utils/query.js";
 import { basRequestSchema, type BasReportResponse } from "../utils/zod-schemas.js";
 
 export const reportsRouter: Router = Router();
@@ -55,8 +57,8 @@ reportsRouter.get(
       periods: periods.map((period, index) => ({
         period: {
           ...period,
-          start: period.start.toISOString().slice(0, 10),
-          end: period.end.toISOString().slice(0, 10)
+          start: toISODate(period.start),
+          end: toISODate(period.end)
         },
         summary: summaries[index]
       })),
@@ -66,16 +68,6 @@ reportsRouter.get(
     res.json({ data: payload });
   })
 );
-
-function getQueryValue(value: unknown): string | undefined {
-  if (typeof value === "string") {
-    return value;
-  }
-  if (Array.isArray(value) && value.length > 0 && typeof value[0] === "string") {
-    return value[0];
-  }
-  return undefined;
-}
 
 function toNumber(value: string | undefined): number | undefined {
   if (value === undefined) {
