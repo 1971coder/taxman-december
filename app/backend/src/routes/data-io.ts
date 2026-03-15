@@ -10,6 +10,8 @@ import { z, ZodError } from "zod";
 import { db, databasePath, type DatabaseClient } from "../db/client.js";
 import { clients, employees, expenses, invoices } from "../db/schema.js";
 import { asyncHandler } from "../utils/async-handler.js";
+import { toISODate } from "../utils/dates.js";
+import { getQueryValue } from "../utils/query.js";
 import { clientSchema, employeeSchema, expenseSchema } from "../utils/zod-schemas.js";
 
 export const dataRouter: Router = Router();
@@ -336,7 +338,7 @@ const importHandlers: Record<ImportEntity, ImportHandler> = {
         amountExCents: parsed.amountExCents,
         gstCents: parsed.gstCents,
         gstCodeId: parsed.gstCodeId ?? null,
-        incurredDate: parsed.incurredDate.toISOString().slice(0, 10),
+        incurredDate: toISODate(parsed.incurredDate),
         attachmentPath: parsed.attachmentPath ?? null,
         notes: parsed.notes ?? null
       };
@@ -452,16 +454,6 @@ function formatCsvValue(value: unknown): string {
     return `"${raw.replace(/"/g, '""')}"`;
   }
   return raw;
-}
-
-function getQueryValue(value: unknown): string | undefined {
-  if (typeof value === "string") {
-    return value;
-  }
-  if (Array.isArray(value) && value.length > 0 && typeof value[0] === "string") {
-    return value[0];
-  }
-  return undefined;
 }
 
 function resolveDatabaseFile(): string {

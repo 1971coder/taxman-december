@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { asc, eq } from "drizzle-orm";
 import { Router } from "express";
+import createHttpError from "http-errors";
 
 import { db } from "../db/client.js";
 import { employees } from "../db/schema.js";
@@ -36,8 +37,7 @@ employeesRouter.put(
 
     const existing = await db.select().from(employees).where(eq(employees.id, id)).limit(1);
     if (existing.length === 0) {
-      res.status(404).json({ error: "Employee not found" });
-      return;
+      throw createHttpError(404, "Employee not found");
     }
 
     await db.update(employees).set(payload).where(eq(employees.id, id));
@@ -53,8 +53,7 @@ employeesRouter.delete(
     const deleted = await db.delete(employees).where(eq(employees.id, id));
 
     if (deleted.changes === 0) {
-      res.status(404).json({ error: "Employee not found" });
-      return;
+      throw createHttpError(404, "Employee not found");
     }
 
     res.status(204).send();

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { asc, eq } from "drizzle-orm";
 import { Router } from "express";
+import createHttpError from "http-errors";
 import { z } from "zod";
 
 import { db } from "../db/client.js";
@@ -15,8 +16,6 @@ const clientPayloadSchema = clientSchema.pick({
   defaultRateCents: true,
   address: true
 });
-
-type ClientPayload = z.infer<typeof clientPayloadSchema>;
 
 export const clientsRouter: Router = Router();
 
@@ -35,19 +34,17 @@ clientsRouter.post(
     const values = sanitizeClientPayload(payload);
 
     if (values.displayName.length === 0) {
-      return res.status(400).json({ message: "Display name is required" });
+      throw createHttpError(400, "Display name is required");
     }
 
-    if (values.displayName) {
-      const existing = await db
-        .select({ id: clients.id })
-        .from(clients)
-        .where(eq(clients.displayName, values.displayName))
-        .limit(1);
+    const existing = await db
+      .select({ id: clients.id })
+      .from(clients)
+      .where(eq(clients.displayName, values.displayName))
+      .limit(1);
 
-      if (existing.length > 0) {
-        return res.status(409).json({ message: "Client already exists" });
-      }
+    if (existing.length > 0) {
+      throw createHttpError(409, "Client already exists");
     }
 
     const record = { id: randomUUID(), ...values };
@@ -64,12 +61,12 @@ clientsRouter.put(
     const values = sanitizeClientPayload(payload);
 
     if (values.displayName.length === 0) {
-      return res.status(400).json({ message: "Display name is required" });
+      throw createHttpError(400, "Display name is required");
     }
 
     const existing = await db.select().from(clients).where(eq(clients.id, id)).limit(1);
     if (existing.length === 0) {
-      return res.status(404).json({ message: "Client not found" });
+      throw createHttpError(404, "Client not found");
     }
 
     const duplicates = await db
@@ -79,7 +76,7 @@ clientsRouter.put(
       .limit(1);
 
     if (duplicates.length > 0 && duplicates[0]!.id !== id) {
-      return res.status(409).json({ message: "Client already exists" });
+      throw createHttpError(409, "Client already exists");
     }
 
     await db.update(clients).set(values).where(eq(clients.id, id));
@@ -88,6 +85,8 @@ clientsRouter.put(
     res.json({ data: updated[0] });
   })
 );
+
+type ClientPayload = z.infer<typeof clientPayloadSchema>;
 
 function sanitizeClientPayload(payload: ClientPayload) {
   const contactEmail = payload.contactEmail?.trim();

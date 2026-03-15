@@ -6,6 +6,7 @@ import { Router } from "express";
 import { db } from "../db/client.js";
 import { expenses } from "../db/schema.js";
 import { asyncHandler } from "../utils/async-handler.js";
+import { toISODate } from "../utils/dates.js";
 import { expenseSchema } from "../utils/zod-schemas.js";
 
 export const expensesRouter: Router = Router();
@@ -29,7 +30,7 @@ expensesRouter.post(
       amountExCents: payload.amountExCents,
       gstCents: payload.gstCents,
       gstCodeId: payload.gstCodeId ?? null,
-      incurredDate: payload.incurredDate.toISOString().slice(0, 10),
+      incurredDate: toISODate(payload.incurredDate),
       attachmentPath: payload.attachmentPath,
       notes: payload.notes
     };

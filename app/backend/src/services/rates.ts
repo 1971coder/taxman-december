@@ -3,6 +3,7 @@ import { and, desc, eq, gte, isNull, lte, or } from "drizzle-orm";
 import { db as defaultDb } from "../db/client.js";
 import type { DatabaseClient } from "../db/client.js";
 import { clientRates, employees } from "../db/schema.js";
+import { toISODate } from "../utils/dates.js";
 
 export interface ResolveRateInput {
   clientId: string;
@@ -14,7 +15,7 @@ export async function resolveRate(
   input: ResolveRateInput,
   database: DatabaseClient = defaultDb
 ): Promise<number | null> {
-  const isoDate = input.issueDate.toISOString().slice(0, 10);
+  const isoDate = toISODate(input.issueDate);
 
   const [matchedRate] = await database
     .select({ rateCents: clientRates.rateCents })
